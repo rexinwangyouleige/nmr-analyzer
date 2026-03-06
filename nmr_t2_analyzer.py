@@ -21,6 +21,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 from matplotlib.font_manager import FontProperties
 from scipy.interpolate import PchipInterpolator
+from scipy.integrate import trapz
 import streamlit as st
 
 warnings.filterwarnings("ignore")
@@ -89,7 +90,7 @@ def integrate_log(log_t: np.ndarray, y: np.ndarray) -> float:
     对数坐标积分：S = ∫ y d(log₁₀T)
     梯形法则，作用于 (log₁₀T, y)。
     """
-    return float(np.trapz(y, log_t))
+    return float(trapz(y, log_t))
 
 
 def integrate_linear(log_t: np.ndarray, y: np.ndarray) -> float:
@@ -98,7 +99,7 @@ def integrate_linear(log_t: np.ndarray, y: np.ndarray) -> float:
     将 log₁₀T 还原为 T 后再做梯形积分，与 Origin 默认行为一致。
     """
     t_linear = 10.0 ** log_t
-    return float(np.trapz(y, t_linear))
+    return float(trapz(y, t_linear))
 
 
 def compute_eor(df: pd.DataFrame) -> dict:
