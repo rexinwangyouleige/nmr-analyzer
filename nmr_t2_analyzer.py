@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 from matplotlib.font_manager import FontProperties
 from scipy.interpolate import PchipInterpolator
-from scipy.integrate import trapz
+from scipy.integrate import trapezoid
 import streamlit as st
 
 warnings.filterwarnings("ignore")
@@ -76,7 +76,8 @@ def pchip_smooth(log_t: np.ndarray, y: np.ndarray, n_points: int = INTERP_POINTS
     # 去除 y 为 NaN 的点
     mask = ~np.isnan(y)
     lt, yv = log_t[mask], y[mask]
-    if len(lt) < 4:
+    if len(lt) < 2:
+        # 点数太少，无法插值，直接返回原始点
         return lt, yv
     interp = PchipInterpolator(lt, yv)
     lt_smooth = np.linspace(lt.min(), lt.max(), n_points)
@@ -90,7 +91,7 @@ def integrate_log(log_t: np.ndarray, y: np.ndarray) -> float:
     对数坐标积分：S = ∫ y d(log₁₀T)
     梯形法则，作用于 (log₁₀T, y)。
     """
-    return float(trapz(y, log_t))
+    return float(trapezoid(y, log_t))
 
 
 def integrate_linear(log_t: np.ndarray, y: np.ndarray) -> float:
@@ -99,7 +100,7 @@ def integrate_linear(log_t: np.ndarray, y: np.ndarray) -> float:
     将 log₁₀T 还原为 T 后再做梯形积分，与 Origin 默认行为一致。
     """
     t_linear = 10.0 ** log_t
-    return float(trapz(y, t_linear))
+    return float(trapezoid(y, t_linear))
 
 
 def compute_eor(df: pd.DataFrame) -> dict:
@@ -129,12 +130,23 @@ def compute_eor(df: pd.DataFrame) -> dict:
             continue
         lt_s2, ys2 = pchip_smooth(log_t, df[col].values.astype(float))
 
+        # 检查公共区间是否存在
+        common_min = max(lt_s.min(), lt_s2.min())
+        common_max = min(lt_s.max(), lt_s2.max())
+        if common_min >= common_max:
+            # 无重叠区间，无法计算 EOR
+            result[col] = {
+                "S_log_orig": float("nan"),
+                "S_lin_orig": float("nan"),
+                "S_log_drv":  float("nan"),
+                "S_lin_drv":  float("nan"),
+                "EOR_log":    float("nan"),
+                "EOR_lin":    float("nan"),
+            }
+            continue
+
         # 对齐到公共插值区间
-        lt_common = np.linspace(
-            max(lt_s.min(), lt_s2.min()),
-            min(lt_s.max(), lt_s2.max()),
-            INTERP_POINTS,
-        )
+        lt_common = np.linspace(common_min, common_max, INTERP_POINTS)
         interp_orig = PchipInterpolator(lt_s, ys)
         interp_drv  = PchipInterpolator(lt_s2, ys2)
         y_orig_c = np.clip(interp_orig(lt_common), 0, None)
@@ -350,7 +362,7 @@ def main():
                 st.markdown("**数据概览**")
                 st.dataframe(
                     df.describe().round(4),
-                    width='stretch',
+                    use_container_width=True,
                     height=280,
                 )
                 st.markdown(f"**数据点数：** {len(df)}")
@@ -360,11 +372,11 @@ def main():
                 st.markdown("**积分与驱油效率结果**")
                 if len(rows_list) > 0:
                     result_df = pd.DataFrame(rows_list)
-                    st.dataframe(result_df, width='stretch', hide_index=True)
+                    st.dataframe(result_df, use_container_width=True, hide_index=True)
 
             with col_fig:
                 fig = plot_t2(df, sample_name)
-                st.pyplot(fig, width='stretch')
+                st.pyplot(fig, use_container_width=True)
 
                 # 下载按钮
                 png_bytes = fig_to_bytes(fig)
@@ -375,8 +387,6 @@ def main():
                     mime="image/png",
                 )
                 plt.close(fig)
-
-                             
 
             # 加入跨文件汇总
             if eor_dict and s_orig_log is not None:
@@ -422,7 +432,7 @@ def main():
                 }
             ]
         )
-        st.dataframe(styled, width='stretch')
+        st.dataframe(styled, use_container_width=True)
 
         # 下载汇总 CSV
         csv_bytes = summary_df.reset_index().to_csv(index=False, encoding="utf-8-sig").encode()
