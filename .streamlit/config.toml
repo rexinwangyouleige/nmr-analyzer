@@ -1,0 +1,22 @@
+[server]
+port = 8501
+headless = true
+enableCORS = false
+enableXsrfProtection = false
+enableWebsocketCompression = false
+maxUploadSize = 200
+
+[theme]
+base = "light"
+primaryColor = "#2166AC"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F4F8"
+textColor = "#262730"
+font = "sans serif"
+
+[client]
+showErrorDetails = false
+maxCachedMessageAge = 3600
+
+[logger]
+level = "info"
